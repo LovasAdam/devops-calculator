@@ -20,7 +20,7 @@ jobs:
         run: docker run -d --name calculator -p 127.0.0.1:8000:8000 calculator:${{ github.sha }}
       - name: Smoke test
         run: |
-          curl --fail --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/health
+          curl --fail --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/health
           curl --fail -d 'a=6&b=7&op=*' http://127.0.0.1:8000/ | grep -F 'Eredmény: 42.0'
       - name: Container logs
         if: always()
