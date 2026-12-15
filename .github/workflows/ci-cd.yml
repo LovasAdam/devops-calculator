@@ -1,0 +1,27 @@
+name: Calculator CI-CD
+on: [push, workflow_dispatch]
+jobs:
+  build-test-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -t calculator:${{ github.sha }} .
+      - name: Test
+        run: |
+          docker run --rm --user root -v "$PWD/tests:/app/tests:ro" -v "$PWD/requirements-dev.txt:/app/requirements-dev.txt:ro" calculator:${{ github.sha }} sh -c 'pip install -r requirements-dev.txt && python -m pytest -p no:cacheprovider -v tests'
+      - name: Export artifact
+        run: docker save calculator:${{ github.sha }} -o calculator.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calculator-image
+          path: calculator.tar
+      - name: Deploy to sandbox
+        run: docker run -d --name calculator -p 127.0.0.1:8000:8000 calculator:${{ github.sha }}
+      - name: Smoke test
+        run: |
+          curl --fail --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/health
+          curl --fail -d 'a=6&b=7&op=*' http://127.0.0.1:8000/ | grep -F 'Eredmény: 42.0'
+      - name: Container logs
+        if: always()
+        run: docker logs calculator || true
